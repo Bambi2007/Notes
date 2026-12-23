@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Notes</title>
-<meta name="claude:search" content="A handwriting note-taking app for the iPad, similar to Notability or GoodNotes. You sort notebooks into folders such as Math or Music, paste text and images, select writing with a lasso to move or delete it, choose lined, grid, dotted, music-staff or blank paper for each page, write with a stylus or finger, highlight, erase, type text and mark up imported PDFs. Pages scroll vertically on a grey desk, with a toolbar of pens, colours and sizes and a palm guard strip.">
+<meta name="claude:search" content="A handwriting note-taking app for the iPad, similar to Notability or GoodNotes. You sort notebooks into folders such as Math or Music, paste text and images, select writing with a lasso to move or delete it, draw straight lines and shapes, browse page thumbnails, search notebooks, choose lined, grid, dotted, music-staff or blank paper for each page, write with a stylus or finger, highlight, erase, type text and mark up imported PDFs. Pages scroll vertically on a grey desk, with a toolbar of pens, colours and sizes and a palm guard strip.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Notes">
 <meta name="theme-color" content="#2b46c9">
@@ -55,6 +55,8 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .meta{display:flex;justify-content:space-between;align-items:flex-start;margin-top:8px;gap:4px}
 .meta b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .meta small{color:var(--mut);font-size:13px}
+.srow{max-width:1240px;margin:0 auto;padding:12px 20px 0}
+.srch{max-width:420px;width:100%;font-size:16px;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
 .chips{max-width:1240px;margin:0 auto;padding:14px 20px 0;display:flex;gap:8px;overflow-x:auto;-webkit-overflow-scrolling:touch}
 .chip{min-height:42px;padding:0 15px;border-radius:21px;border:0;box-shadow:inset 0 0 0 1px var(--line);background:none;font-weight:600;white-space:nowrap;flex:none;display:inline-flex;align-items:center;gap:7px}
 .chip small{font-weight:500;opacity:.65;font-size:13px}
@@ -74,6 +76,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
     </div>
   </div></header>
   <p id="libnote">Opening your notebooks…</p>
+  <div class="srow"><input id="q" class="in srch" type="search" placeholder="Search notebooks" autocomplete="off" aria-label="Search notebooks"></div>
   <nav id="fold" class="chips" aria-label="Folders"></nav>
   <div id="grid"></div>
   <input type="file" id="restIn" accept="application/json,.json" hidden>
@@ -90,6 +93,10 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .dot.on span{box-shadow:0 0 0 2px var(--bar),0 0 0 4px var(--acc2)}
 .sz span{background:var(--ink);box-shadow:none!important}
 .sz.on{background:color-mix(in srgb,var(--acc2) 18%,transparent)}
+label.dot{cursor:pointer;position:relative}
+.dot.cust input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.pill2{min-height:38px;padding:0 13px;border-radius:19px;border:0;background:none;box-shadow:inset 0 0 0 1px var(--line);font-weight:600;font-size:14px;margin-right:4px;white-space:nowrap}
+.pill2.on{background:var(--acc);color:#fff;box-shadow:none}
 #st{font-size:13px;color:var(--mut);margin-left:auto;padding:0 8px;white-space:nowrap}
 #st.err{color:#d7263d;font-weight:600}
 #scroll{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;touch-action:none;overscroll-behavior:contain;position:relative}
@@ -159,6 +166,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
       <button class="ib" id="zo" aria-label="Zoom out"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.3-4.3M8.5 11h5"/></svg></button>
       <button class="ib" id="zi" aria-label="Zoom in"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.3-4.3M8.5 11h5M11 8.5v5"/></svg></button>
       <button class="ib" id="pasteB" aria-label="Paste or add an image"><svg viewBox="0 0 24 24"><path d="M9 4h6v3H9z"/><path d="M9 5.5H6v15h12v-15h-3"/><path d="M9 12h6M9 16h4"/></svg></button>
+      <button class="ib" id="pagesB" aria-label="See all pages"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.2"/><rect x="13" y="4" width="7" height="7" rx="1.2"/><rect x="4" y="13" width="7" height="7" rx="1.2"/><rect x="13" y="13" width="7" height="7" rx="1.2"/></svg></button>
       <button class="ib" id="addp" aria-label="Add a page after this one"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M12 10.5v7M8.5 14h7"/></svg></button>
       <button class="ib" id="hideB" aria-label="Hide toolbar"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
       <button class="ib" id="more" aria-label="More options"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></button>
@@ -205,6 +213,12 @@ select.in{appearance:auto}
 .pbox{min-height:120px;max-height:180px;overflow:hidden;border-radius:12px;box-shadow:inset 0 0 0 2px var(--acc2);margin-top:12px;padding:14px;-webkit-user-select:text;user-select:text;outline:none;color:var(--mut)}
 .pbox:empty::before{content:"Touch and hold here, then tap Paste";color:var(--mut)}
 label.opt{cursor:pointer}
+.box.wide{width:min(760px,100%)}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:16px;margin-top:12px;max-height:60vh;overflow:auto;padding:6px}
+.thumb{border:0;background:none;padding:0;display:flex;flex-direction:column;align-items:center;gap:6px;font-weight:600;font-size:13px;color:var(--mut)}
+.thumb canvas{width:100%;height:auto;background:#fff;border-radius:4px;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.thumb.on canvas{box-shadow:0 0 0 3px var(--acc2)}
+.thumb.on{color:var(--acc2)}
 .row{display:flex;gap:10px;justify-content:flex-end;margin-top:22px;flex-wrap:wrap}
 #toast{position:fixed;left:50%;bottom:calc(26px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#171a21;color:#fff;padding:12px 18px;border-radius:12px;z-index:20;max-width:min(520px,90vw);font-size:15px;box-shadow:0 10px 30px rgba(0,0,0,.25);text-align:center}
 </style>
@@ -232,7 +246,10 @@ let prefs=Object.assign({tool:'p',pc:0,hc:0,ps:1,hs:1,es:1,ts:1,mode:'auto',penS
 if(prefs.v!==2){prefs.mode='auto';prefs.v=2}
 const eff=()=>prefs.mode==='auto'?(prefs.penSeen?'pen':'touch'):(prefs.mode==='pen'?'pen':'touch');
 const savePrefs=()=>ls.set('nn:prefs',prefs);
-const VER='2026-12-23h';
+const okHex=v=>/^#[0-9a-f]{6}$/i.test(v||'');
+const penCol=()=>prefs.pc===5&&okHex(prefs.pcc)?prefs.pcc:PEN[Math.min(prefs.pc,4)];
+const hlCol=()=>prefs.hc===5&&okHex(prefs.hcc)?prefs.hcc:HL[Math.min(prefs.hc,4)];
+const VER='2026-12-23i';
 const whyFail=e=>S&&S.kind==='local'?`Couldn't save on this iPad${e&&e.name?' ('+e.name+')':''}. Close the app fully and try again.`:'Check your connection and try again.';
 
 /* ---------- stroke encoding ---------- */
@@ -352,8 +369,10 @@ function renderLib(){
   $('#fold').innerHTML=`<button class="chip${cf?'':' on'}" data-f="">All<small>${nbs.length}</small></button>`
     +folders.map(f=>`<button class="chip${cf===f.id?' on':''}" data-f="${esc(f.id)}">${esc(f.name)}<small>${nbs.filter(n=>n.folder===f.id).length}</small></button>`).join('')
     +`<button class="chip add" data-addf>+ New folder</button>`+(cf?`<button class="chip add" data-editf>Rename or delete folder</button>`:'');
-  const l=nbs.filter(n=>!cf||n.folder===cf).sort((a,b)=>(b.updated||0)-(a.updated||0));
+  const nq=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),qq=nq($('#q').value.trim());
+  const l=nbs.filter(n=>(!cf||n.folder===cf)&&(!qq||nq(n.title).includes(qq)||nq(fName(n.folder)).includes(qq))).sort((a,b)=>(b.updated||0)-(a.updated||0));
   $('#grid').innerHTML=l.length?l.map(n=>{const c=COVERS.includes(n.color)?n.color:COVERS[0];const k=n.pages?.length||0;const fn=!cf&&n.folder?fName(n.folder):'';return`<div class="card"><button class="cover" data-open="${esc(n.id)}" style="--c:${c}"><span>${esc(n.title)}</span>${n.pdf?'<i>PDF</i>':''}</button><div class="meta"><div><b>${esc(n.title)}</b><small>${k} page${k===1?'':'s'} · ${esc(fmt(n.updated))}${fn?' · '+esc(fn):''}</small></div><button class="ib" data-more="${esc(n.id)}" aria-label="Options for ${esc(n.title)}">${ICON.more}</button></div></div>`}).join('')
+    :qq?`<div class="empty"><h2>No notebook matches “${esc($('#q').value.trim())}”</h2><p>Try another word, or tap All.</p></div>`
     :cf?`<div class="empty"><h2>Nothing in ${esc(fName(cf))} yet</h2><p>Make a notebook here, or move one in with the ⋯ button under its cover.</p><button class="btn" data-new>New notebook</button></div>`
     :`<div class="empty"><h2>No notebooks yet</h2><p>Make one for each class, or import a PDF to write on.</p><button class="btn" data-new>New notebook</button></div>`;
 }
@@ -376,6 +395,7 @@ function folderDialog(f){
         prefs.folder='';savePrefs();renderLib();toast('Folder deleted. Its notebooks are under All.')}catch(e){toast("Couldn't delete the folder. Try again.")}};
   })}
 $('#newNb').onclick=()=>newNbDialog();
+$('#q').addEventListener('input',()=>renderLib());
 const coverPick=sel=>'<div class="sw">'+COVERS.map(c=>`<label><input type="radio" name="cv" value="${c}" ${c===sel?'checked':''} aria-label="Cover colour"><span style="background:${c}"></span></label>`).join('')+'</div>';
 const paperPick=(sel,name='pp')=>'<div class="seg">'+PAPERS.map(([v,l])=>`<label><input type="radio" name="${name}" value="${v}" ${v===sel?'checked':''}><span>${l}</span></label>`).join('')+'</div>';
 const folderPick=sel=>folders.length?`<label for="nbF"><h3>Folder</h3></label><select class="in" id="nbF"><option value="">No folder</option>${folders.map(f=>`<option value="${esc(f.id)}"${f.id===sel?' selected':''}>${esc(f.name)}</option>`).join('')}</select>`:'';
@@ -506,20 +526,23 @@ function textEl(pg,t,k){const d=document.createElement('div');d.className='tb';d
   d.innerHTML='<div class="tx" role="textbox" aria-multiline="true" aria-label="Typed note"></div><button class="tm" aria-label="Move text">'+ICON.move+'</button><button class="td" aria-label="Delete text">'+ICON.x+'</button>';
   const tx=d.firstChild;try{tx.contentEditable='plaintext-only'}catch(e){}if(tx.contentEditable!=='plaintext-only')tx.contentEditable='true';
   tx.textContent=t.v;tx.style.color=t.c;
+  tx.onfocus=()=>{t._v0=t.v};
   tx.oninput=()=>{t.v=tx.innerText.replace(/\n$/,'');markDirty(pg);autoAdd(pg)};
-  tx.onblur=()=>{if(!tx.innerText.trim())dropText(pg,t,d)};
+  tx.onblur=()=>{if(!tx.innerText.trim()){const i=pg.texts.indexOf(t);dropText(pg,t,d);if(!t._new&&i>=0){if(t._v0!==undefined)t.v=t._v0;pushAct({t:'txt-',pg,tx:t,i})}delete t._new;markDirty(pg);return}
+    if(t._new){delete t._new;pushAct({t:'txt+',pg,tx:t})}else if(t._v0!==undefined&&t._v0!==t.v)pushAct({t:'txtset',pg,from:pg,tx:t,b:{v:t._v0},f:{v:t.v}});t._v0=undefined};
   const tm=d.children[1],td=d.children[2];
   td.onpointerdown=e=>{e.preventDefault();e.stopPropagation()};
-  td.onclick=()=>{dropText(pg,t,d);markDirty(pg)};
+  td.onclick=()=>{const i=pg.texts.indexOf(t);dropText(pg,t,d);if(!t._new&&i>=0&&t.v.trim())pushAct({t:'txt-',pg,tx:t,i});delete t._new;markDirty(pg)};
   tm.onpointerdown=e=>{e.preventDefault();e.stopPropagation();const k2=parseFloat(pg.el.style.width)/PW;
-    dragItem(e,{pg,obj:t,list:'texts',onPlace(){place(d,t,k2)},onPage(tp,old){$('.tl',tp.el).appendChild(d);markDirty(old);pg=tp},onEnd(){markDirty(pg);autoAdd(pg)}})};
+    const b0={x:t.x,y:t.y},from=pg;
+    dragItem(e,{pg,obj:t,list:'texts',onPlace(){place(d,t,k2)},onPage(tp,old){$('.tl',tp.el).appendChild(d);markDirty(old);pg=tp},onEnd(){markDirty(pg);autoAdd(pg);if(!t._new)pushAct({t:'txtset',pg,from,tx:t,b:b0,f:{x:t.x,y:t.y}})}})};
   return d}
 function dropText(pg,t,d){const i=pg.texts.indexOf(t);if(i>=0)pg.texts.splice(i,1);d.remove()}
 let dragT=0;
 sc.addEventListener('click',e=>{if(performance.now()-dragT<400)return;if(prefs.tool!=='t'||e.target.closest('.tb,.isel,.icrop'))return;const el=e.target.closest('.pg');if(!el)return;const pg=el._pg;
   const [x,y]=pagePt(pg,e);if(sel){unselect();return}const hm=hitImg(pg,x,y);if(hm)return selectImg(pg,hm);const s=SIZES.t[prefs.ts];const w=Math.max(160,Math.min(440,PW-x-16));
-  const t={id:rid('t'),x:Math.max(0,Math.min(x-4,PW-w-8)),y:Math.max(0,y-s*0.7),w,s,c:PEN[prefs.pc],v:''};
-  pg.texts.push(t);const d=textEl(pg,t,parseFloat(el.style.width)/PW);$('.tl',el).appendChild(d);d.firstChild.focus()});
+  const t={id:rid('t'),x:Math.max(0,Math.min(x-4,PW-w-8)),y:Math.max(0,y-s*0.7),w,s,c:penCol(),v:''};
+  t._new=true;pg.texts.push(t);const d=textEl(pg,t,parseFloat(el.style.width)/PW);$('.tl',el).appendChild(d);d.firstChild.focus()});
 
 /* ---------- drawing input ---------- */
 function pagePt(pg,e,r){r=r||pg.el.getBoundingClientRect();const k=PW/r.width;return[(e.clientX-r.left)*k,(e.clientY-r.top)*k]}
@@ -536,8 +559,25 @@ function liveDraw(){const c=cur,p=c.p,n=p.length/2;
   for(;i<n-1;i++){const x=p[2*i],y=p[2*i+1];lctx.quadraticCurveTo(x,y,(x+p[2*i+2])/2,(y+p[2*i+3])/2)}
   c.di=n-1;lctx.stroke()}
 function liveOff(){lctx.setTransform(1,0,0,1,0,0);lctx.clearRect(0,0,live.width,live.height);live.remove()}
+let holdT=0;
+function holdArm(){clearTimeout(holdT);if(!cur||cur.er||cur.lasso||cur.ldrag||cur.snap||prefs.shapes===false)return;const c=cur;holdT=setTimeout(()=>{if(cur===c&&!c.snap)snapShape(c)},550)}
+function liveFull(){const c=cur,k=live.width/PW;lctx.setTransform(1,0,0,1,0,0);lctx.clearRect(0,0,live.width,live.height);lctx.setTransform(k,0,0,k,0,0);
+  lctx.globalAlpha=1;lctx.strokeStyle=lctx.fillStyle=c.c;lctx.lineWidth=c.w;lctx.lineCap=lctx.lineJoin='round';lctx.setLineDash([]);lctx.beginPath();path(lctx,c.p);lctx.stroke()}
+function rectPts(x0,y0,x1,y1){const P=[],seg=(ax,ay,bx,by)=>{const n=Math.max(2,Math.ceil(Math.hypot(bx-ax,by-ay)/5));for(let j=0;j<n;j++)P.push(ax+(bx-ax)*j/n,ay+(by-ay)*j/n)};
+  seg(x0,y0,x1,y0);seg(x1,y0,x1,y1);seg(x1,y1,x0,y1);seg(x0,y1,x0,y0);P.push(x0,y0,x0+0.01,y0);return P}
+/* hold the pen still at the end of a stroke: it becomes a straight line, a circle/oval or a rectangle */
+function fitShape(p){const n=p.length/2;if(n<6)return null;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9,len=0;
+  for(let i=0;i<p.length;i+=2){x0=Math.min(x0,p[i]);x1=Math.max(x1,p[i]);y0=Math.min(y0,p[i+1]);y1=Math.max(y1,p[i+1]);if(i)len+=Math.hypot(p[i]-p[i-2],p[i+1]-p[i-1])}
+  const w=x1-x0,h=y1-y0,diag=Math.hypot(w,h);if(diag<18)return null;
+  const gap=Math.hypot(p[0]-p[2*n-2],p[1]-p[2*n-1]);
+  if(gap>diag*0.3||len<diag*1.7||Math.min(w,h)<diag*0.15)return{type:'line',p:[p[0],p[1],p[2*n-2],p[2*n-1]]};
+  const cx=(x0+x1)/2,cy=(y0+y1)/2,rx=w/2,ry=h/2;let eE=0,eR=0;
+  for(let i=0;i<p.length;i+=2){const x=p[i],y=p[i+1];eE+=Math.abs(Math.hypot((x-cx)/rx,(y-cy)/ry)-1);eR+=Math.min(Math.abs(x-x0)/rx,Math.abs(x-x1)/rx,Math.abs(y-y0)/ry,Math.abs(y-y1)/ry)}
+  if(eE<eR){const P=[];for(let j=0;j<=72;j++){const a=j/72*Math.PI*2;P.push(cx+rx*Math.cos(a),cy+ry*Math.sin(a))}return{type:'shape',p:P}}
+  return{type:'shape',p:rectPts(x0,y0,x1,y1)}}
+function snapShape(c){const f=fitShape(c.p);if(!f)return;c.snap=f.type;c.p=f.p;liveFull()}
 function addPt(x,y){const c=cur;c.sx+=(x-c.sx)*c.a;c.sy+=(y-c.sy)*c.a;const p=c.p,n=p.length;const dx=c.sx-p[n-2],dy=c.sy-p[n-1];if(dx*dx+dy*dy<0.5)return;p.push(c.sx,c.sy)}
-function abortStroke(){if(cur&&!cur.er){liveOff();cur=null}}
+function abortStroke(){clearTimeout(holdT);if(cur&&!cur.er){liveOff();cur=null}}
 sc.addEventListener('touchstart',e=>{if(eff()==='pen'&&prefs.tool!=='x'&&prefs.tool!=='t'&&[...e.changedTouches].some(t=>t.touchType==='stylus'))e.preventDefault()},{passive:false});
 sc.addEventListener('pointerdown',e=>{
   {const pe=e.target.closest&&e.target.closest('.pg');if(pe)lastPg=pe._pg}
@@ -562,16 +602,19 @@ sc.addEventListener('pointerdown',e=>{
     clearL();cur={id:e.pointerId,pg,lasso:true,r,p:[x,y]};lassoOn(pg);return}
   if(prefs.tool==='e'){cur={id:e.pointerId,pg,er:true,r:pg.el.getBoundingClientRect(),act:{t:'erase',pg,items:[]}};eraseAt(pg,x,y);return}
   const h=prefs.tool==='h';
-  cur={id:e.pointerId,pg,t:h?'h':'p',c:h?HL[prefs.hc]:PEN[prefs.pc],w:h?SIZES.h[prefs.hs]:SIZES.p[prefs.ps],p:[x,y],sx:x,sy:y,a:isPen?0.8:0.55,t0:e.timeStamp};
-  cur.r=pg.el.getBoundingClientRect();liveOn(pg,cur);
+  cur={id:e.pointerId,pg,t:h?'h':'p',c:h?hlCol():penCol(),w:h?SIZES.h[prefs.hs]:SIZES.p[prefs.ps],p:[x,y],sx:x,sy:y,a:isPen?0.8:0.55,t0:e.timeStamp};
+  cur.r=pg.el.getBoundingClientRect();cur.hx=x;cur.hy=y;liveOn(pg,cur);holdArm();
 },{passive:false});
 addEventListener('pointermove',e=>{
   if(touches.has(e.pointerId)){touches.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pan)movePan()}
   if(!cur||e.pointerId!==cur.id)return;
   const evs=e.getCoalescedEvents?e.getCoalescedEvents():[];
   if(cur.lasso||cur.ldrag){const [x,y]=pagePt(cur.pg,e,cur.r);if(cur.lasso)lassoMove(x,y);else lassoDrag(x,y,e);return}
-  for(const ev of(evs.length?evs:[e])){const [x,y]=pagePt(cur.pg,ev,cur.r);if(cur.er)eraseAt(cur.pg,x,y);else addPt(x,y)}
-  if(!cur.er)liveDraw()},{passive:true});
+  if(!cur.snap)for(const ev of(evs.length?evs:[e])){const [x,y]=pagePt(cur.pg,ev,cur.r);if(cur.er)eraseAt(cur.pg,x,y);else addPt(x,y)}
+  if(cur.er)return;
+  if(cur.snap){if(cur.snap==='line'){const [x,y]=pagePt(cur.pg,e,cur.r);cur.p=[cur.p[0],cur.p[1],x,y];liveFull()}return}
+  {const n=cur.p.length,lx=cur.p[n-2],ly=cur.p[n-1];if((lx-cur.hx)**2+(ly-cur.hy)**2>9){cur.hx=lx;cur.hy=ly;holdArm()}}
+  liveDraw()},{passive:true});
 let endF=0;
 sc.addEventListener('scroll',()=>{if(cur)cur.r=cur.pg.el.getBoundingClientRect();if(!endF)endF=requestAnimationFrame(()=>{endF=0;scrollEnd()})},{passive:true});
 const blankPg=p=>!p.strokes.length&&!p.texts.length&&!(p.imgs||[]).length&&p.bg==null;
@@ -586,8 +629,9 @@ function up(e){
   const c=cur;cur=null;
   if(c.lasso){lassoEnd(c);return}
   if(c.ldrag){dragEnd(c);return}
-  if(c.er){if(c.act.items.length)pushAct(c.act);return}
-  if(e.type!=='pointercancel'){const [x,y]=pagePt(c.pg,e);const p=c.p,n=p.length;if((x-p[n-2])**2+(y-p[n-1])**2>0.5)p.push(x,y)}
+  if(c.er){if(actHas(c.act))pushAct(c.act);return}
+  clearTimeout(holdT);
+  if(e.type!=='pointercancel'&&!c.snap){const [x,y]=pagePt(c.pg,e);const p=c.p,n=p.length;if((x-p[n-2])**2+(y-p[n-1])**2>0.5)p.push(x,y)}
   liveOff();
   const s=mk(c.t,c.c,c.w,c.p.map(v=>Math.round(v*2)/2));
   c.pg.strokes.push(s);
@@ -608,24 +652,46 @@ function endPan(){const p=pan;pan=null;if(!p||performance.now()-p.t>80)return;le
 /* eraser: removes whole strokes it touches */
 function segD2(px,py,ax,ay,bx,by){const dx=bx-ax,dy=by-ay,l=dx*dx+dy*dy;let t=l?((px-ax)*dx+(py-ay)*dy)/l:0;t=Math.max(0,Math.min(1,t));const ex=ax+t*dx-px,ey=ay+t*dy-py;return ex*ex+ey*ey}
 function near(s,x,y,r){const p=s.p,r2=r*r;if(p.length<=2)return(p[0]-x)**2+(p[1]-y)**2<=r2;for(let i=0;i+3<p.length;i+=2)if(segD2(x,y,p[i],p[i+1],p[i+2],p[i+3])<=r2)return true;return false}
-function eraseAt(pg,x,y){const r=SIZES.e[prefs.es]/2;let hit=false;
-  for(let i=pg.strokes.length-1;i>=0;i--){const s=pg.strokes[i],b=s.bb;if(x<b[0]-r||x>b[2]+r||y<b[1]-r||y>b[3]+r)continue;if(near(s,x,y,r+s.w/2)){cur.act.items.push({s,i});pg.strokes.splice(i,1);hit=true}}
+const actHas=a=>a&&((a.items&&a.items.length)||(a.rem&&a.rem.length));
+function splitStroke(s,x,y,r){const p=s.p,r2=r*r,out=[];let run=[];const cut=()=>{if(run.length>=4)out.push(mk(s.t,s.c,s.w,run));run=[]};
+  const pt=(px,py)=>{if((px-x)**2+(py-y)**2<=r2)cut();else run.push(px,py)};
+  pt(p[0],p[1]);for(let i=2;i<p.length;i+=2){const ax=p[i-2],ay=p[i-1],bx=p[i],by=p[i+1],n=Math.max(1,Math.ceil(Math.hypot(bx-ax,by-ay)/1.5));for(let j=1;j<=n;j++)pt(ax+(bx-ax)*j/n,ay+(by-ay)*j/n)}
+  cut();return out}
+function eraseAt(pg,x,y){const r=SIZES.e[prefs.es]/2,precise=prefs.emode==='precise',A=cur.act;let hit=false;
+  for(let i=pg.strokes.length-1;i>=0;i--){const s=pg.strokes[i],b=s.bb;if(x<b[0]-r||x>b[2]+r||y<b[1]-r||y>b[3]+r)continue;if(!near(s,x,y,r+s.w/2))continue;hit=true;
+    if(!precise){A.items.push({s,i});pg.strokes.splice(i,1);continue}
+    /* precise: cut out only the part under the eraser */
+    const parts=splitStroke(s,x,y,r+s.w/2);A.t='split';A.add=A.add||[];A.rem=A.rem||[];
+    const ai=A.add.indexOf(s);if(ai>=0)A.add.splice(ai,1);else A.rem.push({s,i});
+    pg.strokes.splice(i,1,...parts);A.add.push(...parts)}
   if(hit){markDirty(pg);redrawReq(pg)}}
 
 /* ---------- undo / redo ---------- */
 function pushAct(a){undo.push(a);if(undo.length>200)undo.shift();redo=[];updUR()}
-function apply(a,back){const pg=a.pg;
+function applyPage(a,back){const add=(a.t==='page+')!==back;
+  if(add){if(!pages.includes(a.p))pages.splice(Math.min(a.i,pages.length),0,a.p);a.p.dirty=true}else{const i=pages.indexOf(a.p);if(i>=0)pages.splice(i,1);S.delPage(a.p).catch(()=>{})}
+  if(!pages.length)pages.push(blankPage());nb.pages=pages.map(x=>x.id);nbDirty=true;unselect();buildPages();clearTimeout(svT);svT=setTimeout(flush,1500);setStat();
+  const t=add?a.p:pages[Math.min(a.i,pages.length-1)];requestAnimationFrame(()=>t.el&&t.el.scrollIntoView({block:'start'}))}
+function apply(a,back){if(a.t==='page+'||a.t==='page-')return applyPage(a,back);const pg=a.pg;
+  if(!pages.includes(pg))return toast('That change was on a deleted page. Undo the page deletion first.');
+  if(pg.el){const r=pg.el.getBoundingClientRect(),sr=sc.getBoundingClientRect();if(r.bottom<sr.top||r.top>sr.bottom)pg.el.scrollIntoView({block:'center'})}
   if(a.t==='add'){if(back){const i=pg.strokes.indexOf(a.s);if(i>=0)pg.strokes.splice(i,1)}else pg.strokes.push(a.s)}
   else if(a.t==='erase'){if(back)[...a.items].reverse().forEach(({s,i})=>pg.strokes.splice(i,0,s));else a.items.forEach(({s})=>{const i=pg.strokes.indexOf(s);if(i>=0)pg.strokes.splice(i,1)})}
   else if(a.t==='clear'){if(back){pg.strokes=a.s.slice();pg.texts=a.x.map(t=>({...t}));pg.imgs=(a.m||[]).slice()}else{pg.strokes=[];pg.texts=[];pg.imgs=[]}renderTexts(pg)}
   else if(a.t==='move'){clearL();if(a.b){restoreSel(a,back?a.b:a.f);const fr=a.from||pg;if(fr!==pg){if(back)transfer(a,pg,fr);else transfer(a,fr,pg);renderTexts(fr);if(fr.cv)draw(fr);markDirty(fr)}}else{const f=back?-1:1;moveSel(a,a.dx*f,a.dy*f)}renderTexts(pg)}
   else if(a.t==='ldel'){clearL();if(back){[...a.s].sort((u,v)=>u.i-v.i).forEach(o=>pg.strokes.splice(o.i,0,o.v));[...a.m].sort((u,v)=>u.i-v.i).forEach(o=>pg.imgs.splice(o.i,0,o.v));[...a.x].sort((u,v)=>u.i-v.i).forEach(o=>pg.texts.splice(o.i,0,o.v))}
     else{pg.strokes=pg.strokes.filter(z=>!a.s.some(o=>o.v===z));pg.imgs=pg.imgs.filter(z=>!a.m.some(o=>o.v===z));pg.texts=pg.texts.filter(z=>!a.x.some(o=>o.v===z))}renderTexts(pg)}
+  else if(a.t==='split'){if(back){pg.strokes=pg.strokes.filter(z=>!a.add.includes(z));[...a.rem].sort((u,v)=>u.i-v.i).forEach(o=>pg.strokes.splice(Math.min(o.i,pg.strokes.length),0,o.s))}
+    else{pg.strokes=pg.strokes.filter(z=>!a.rem.some(o=>o.s===z));pg.strokes.push(...a.add)}}
+  else if(a.t==='txt+'||a.t==='txt-'){const add=(a.t==='txt+')!==back,i=pg.texts.indexOf(a.tx);if(add){if(i<0)pg.texts.splice(Math.min(a.i??pg.texts.length,pg.texts.length),0,a.tx)}else if(i>=0)pg.texts.splice(i,1);renderTexts(pg)}
+  else if(a.t==='txtset'){Object.assign(a.tx,back?a.b:a.f);const fr=a.from||pg;if(fr!==pg){const src=back?pg:fr,dst=back?fr:pg,i=src.texts.indexOf(a.tx);if(i>=0)src.texts.splice(i,1);if(!dst.texts.includes(a.tx))dst.texts.push(a.tx);renderTexts(fr);markDirty(fr)}renderTexts(pg)}
+  else if(a.t==='paper'){pg.paper=back?a.b:a.f}
   else if(a.t==='imgset'){unselect();imgSet(a.im,back?a.b:a.f);const fr=a.from||pg;if(fr!==pg){const src=back?pg:fr,dst=back?fr:pg;const i=src.imgs.indexOf(a.im);if(i>=0)src.imgs.splice(i,1);if(!dst.imgs.includes(a.im))dst.imgs.push(a.im);if(fr.cv)draw(fr);markDirty(fr)}}
   else if(a.t==='img+'||a.t==='img-'){unselect();const add=(a.t==='img+')!==back;if(add){if(!pg.imgs.includes(a.im))pg.imgs.splice(Math.min(a.i??pg.imgs.length,pg.imgs.length),0,a.im)}else{const i=pg.imgs.indexOf(a.im);if(i>=0)pg.imgs.splice(i,1)}}
   if(pg.cv)draw(pg);markDirty(pg)}
-function doUndo(){const a=undo.pop();if(!a)return;apply(a,true);redo.push(a);updUR()}
-function doRedo(){const a=redo.pop();if(!a)return;apply(a,false);undo.push(a);updUR()}
+function blurText(){const ae=document.activeElement;if(ae&&ae.closest&&ae.closest('.tx'))ae.blur()}
+function doUndo(){blurText();const a=undo.pop();if(!a)return;apply(a,true);redo.push(a);updUR()}
+function doRedo(){blurText();const a=redo.pop();if(!a)return;apply(a,false);undo.push(a);updUR()}
 function updUR(){$('#un').disabled=!undo.length;$('#re').disabled=!redo.length;const m=$('#mUn');if(m)m.disabled=!undo.length}
 $('#un').onclick=doUndo;$('#re').onclick=doRedo;
 addEventListener('keydown',e=>{if($('#ed').hidden||e.target.closest?.('.tx,input'))return;if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?doRedo():doUndo()}});
@@ -651,17 +717,23 @@ addEventListener('pagehide',flush);
 function updTools(){
   document.querySelectorAll('#tools [data-tool]').forEach(b=>{b.classList.toggle('on',b.dataset.tool===prefs.tool);b.setAttribute('aria-pressed',b.dataset.tool===prefs.tool)});
   const t=prefs.tool,cols=t==='h'?HL:(t==='p'||t==='t')?PEN:null,ci=t==='h'?prefs.hc:prefs.pc;
-  $('#cols').innerHTML=(cols||PEN).map((c,i)=>`<button class="dot${cols&&i===ci?' on':''}" data-col="${i}" aria-label="Colour ${i+1}" style="--c:${c}${cols?'':';visibility:hidden'}"${cols?'':' tabindex="-1" aria-hidden="true"'}><span></span></button>`).join('');
+  if(t==='e')$('#cols').innerHTML=`<button class="pill2${prefs.emode!=='precise'?' on':''}" data-em="stroke">Whole stroke</button><button class="pill2${prefs.emode==='precise'?' on':''}" data-em="precise">Precise</button>`;
+  else{const cust=t==='h'?prefs.hcc:prefs.pcc;
+    $('#cols').innerHTML=(cols||PEN).map((c,i)=>`<button class="dot${cols&&i===ci?' on':''}" data-col="${i}" aria-label="Colour ${i+1}" style="--c:${c}${cols?'':';visibility:hidden'}"${cols?'':' tabindex="-1" aria-hidden="true"'}><span></span></button>`).join('')
+      +`<label class="dot cust${cols&&ci===5?' on':''}" aria-label="Pick any colour"${cols?'':' style="visibility:hidden"'}><span style="background:${okHex(cust)?cust:'conic-gradient(#f43,#fd3,#4d5,#3cf,#46f,#c4f,#f43)'}"></span><input type="color" value="${okHex(cust)?cust:'#ff6a00'}"></label>`}
   const key=t==='h'?'hs':t==='e'?'es':t==='t'?'ts':'ps';
   $('#sizes').innerHTML=[0,1,2].map(i=>`<button class="dot sz${!(t==='x'||t==='l')&&prefs[key]===i?' on':''}"${(t==='x'||t==='l')?' style="visibility:hidden" tabindex="-1" aria-hidden="true"':''} data-sz="${i}" aria-label="${['Thin','Medium','Thick'][i]}"><span style="width:${[7,12,18][i]}px;height:${[7,12,18][i]}px"></span></button>`).join('');
   sc.classList.toggle('native',native());sc.classList.toggle('ttool',t==='t');
   $('#guardB').classList.toggle('on',prefs.guard);$('#guardB').setAttribute('aria-pressed',prefs.guard);
   const g=$('#guard');g.hidden=!prefs.guard||$('#ed').hidden;g.style.height=Math.round(prefs.gh*100)+'vh';
-  document.documentElement.style.setProperty('--hlc',HL[prefs.hc]);
+  document.documentElement.style.setProperty('--hlc',hlCol());
   document.querySelectorAll('#mini [data-mtool]').forEach(b=>b.classList.toggle('on',b.dataset.mtool===prefs.tool));
   $('#ed').classList.toggle('full',!!prefs.full);$('#mini').hidden=!prefs.full||$('#ed').hidden;$('#mUn').disabled=!undo.length;
   updUR();setStat()}
 $('#tools').onclick=e=>{const b=e.target.closest('[data-tool]');if(!b)return;unselect();if(document.activeElement?.closest?.('.tx'))document.activeElement.blur();prefs.tool=b.dataset.tool;savePrefs();updTools()};
+$('#cols').addEventListener('change',e=>{const v=e.target.value;if(e.target.type!=='color'||!okHex(v))return;if(prefs.tool==='h'){prefs.hcc=v;prefs.hc=5}else{prefs.pcc=v;prefs.pc=5}savePrefs();updTools()});
+$('#cols').addEventListener('click',e=>{const em=e.target.closest('[data-em]');if(em){prefs.emode=em.dataset.em;savePrefs();updTools();return}
+  const c=e.target.closest('.cust');if(c){const h=prefs.tool==='h';if(okHex(h?prefs.hcc:prefs.pcc)){prefs[h?'hc':'pc']=5;savePrefs();c.classList.add('on')}}});
 $('#cols').onclick=e=>{const b=e.target.closest('[data-col]');if(!b)return;prefs[prefs.tool==='h'?'hc':'pc']=+b.dataset.col;savePrefs();updTools()};
 $('#sizes').onclick=e=>{const b=e.target.closest('[data-sz]');if(!b)return;const t=prefs.tool;prefs[t==='h'?'hs':t==='e'?'es':t==='t'?'ts':'ps']=+b.dataset.sz;savePrefs();updTools()};
 $('#guardB').onclick=()=>{prefs.guard=!prefs.guard;savePrefs();updTools();if(prefs.guard)toast('Rest your hand on the striped area. Drag its tab to resize it.')};
@@ -683,17 +755,18 @@ let gz=null;
 const tD=(a,b)=>Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);
 function startGz(e){if(e.touches.length<2||!nb||gz)return false;
   if(cur&&!cur.er)return false; /* a long stroke is in progress: ignore the extra finger */
-  if(cur&&cur.er){if(cur.act.items.length)pushAct(cur.act);cur=null}
+  if(cur&&cur.er){if(actHas(cur.act))pushAct(cur.act);cur=null}
   touches.clear();pan=null;cancelAnimationFrame(inert);unselect();
   const a=e.touches[0],b=e.touches[1],cx=(a.clientX+b.clientX)/2,cy=(a.clientY+b.clientY)/2,pr=box.getBoundingClientRect();
-  gz={d0:Math.max(10,tD(a,b)),cx0:cx,cy0:cy,cx,cy,s:1,f:focalAt(cx,cy),z0:prefs.zoom};
+  gz={d0:Math.max(10,tD(a,b)),cx0:cx,cy0:cy,cx,cy,s:1,f:focalAt(cx,cy),z0:prefs.zoom,t0:performance.now(),nf:e.touches.length};
   box.style.transformOrigin=(cx-pr.left)+'px '+(cy-pr.top)+'px';box.style.willChange='transform';return true}
-sc.addEventListener('touchstart',e=>{if(gz||startGz(e))e.preventDefault()},{passive:false});
+sc.addEventListener('touchstart',e=>{if(gz){gz.nf=Math.max(gz.nf,e.touches.length);e.preventDefault()}else if(startGz(e))e.preventDefault()},{passive:false});
 sc.addEventListener('touchmove',e=>{if(!gz&&!startGz(e))return;e.preventDefault();if(e.touches.length<2)return;
   const a=e.touches[0],b=e.touches[1],cx=(a.clientX+b.clientX)/2,cy=(a.clientY+b.clientY)/2;
   const z=Math.max(ZMIN,Math.min(ZMAX,gz.z0*tD(a,b)/gz.d0));gz.s=z/gz.z0;gz.cx=cx;gz.cy=cy;
   box.style.transform=`translate(${cx-gz.cx0}px,${cy-gz.cy0}px) scale(${gz.s})`},{passive:false});
 function endGz(){const g=gz;gz=null;box.style.transform='';box.style.transformOrigin='';box.style.willChange='';
+  if(performance.now()-g.t0<300&&Math.hypot(g.cx-g.cx0,g.cy-g.cy0)<14&&Math.abs(g.s-1)<0.06){if(g.nf>=3){doRedo();toast('Redo',700)}else{doUndo();toast('Undo',700)}return}
   const z=Math.max(ZMIN,Math.min(ZMAX,Math.round(g.z0*g.s*100)/100));
   if(Math.abs(z-prefs.zoom)>=0.01){prefs.zoom=z;savePrefs();layout()}keepFocal(g.f,g.cx,g.cy)}
 const tEnd=e=>{if(gz&&e.touches.length<2)endGz()};
@@ -730,11 +803,19 @@ function dragItem(e,st){const q=parseFloat(st.pg.el.style.width)/PW,sx=e.clientX
   const fin=()=>{dragT=performance.now();cancelAnimationFrame(af);af=0;edge=0;removeEventListener('pointermove',mv);removeEventListener('pointerup',fin);removeEventListener('pointercancel',fin);if(moved)st.onEnd()};
   addEventListener('pointermove',mv);addEventListener('pointerup',fin);addEventListener('pointercancel',fin)}
 function curPg(){const r=sc.getBoundingClientRect(),cy=r.top+r.height/2;let best=pages[0],bd=1e9;for(const p of pages){const b=p.el.getBoundingClientRect();const d=cy<b.top?b.top-cy:cy>b.bottom?cy-b.bottom:0;if(d<bd){bd=d;best=p}}return best}
-function addPage(pp){const at=pages.indexOf(targetPg())+1;const p=blankPage(pp);pages.splice(at,0,p);nb.pages=pages.map(x=>x.id);nbDirty=true;markDirty(p);buildPages();requestAnimationFrame(()=>p.el.scrollIntoView({block:'start'}))}
+function addPage(pp){const at=pages.indexOf(targetPg())+1;const p=blankPage(pp);pages.splice(at,0,p);pushAct({t:'page+',p,i:at});nb.pages=pages.map(x=>x.id);nbDirty=true;markDirty(p);buildPages();requestAnimationFrame(()=>p.el.scrollIntoView({block:'start'}))}
 function addPageDialog(){dialog(`<h2>Add a page</h2><p>It goes right after the page you’re on. Pick its paper:</p><div class="pills">${PAPERS.map(([v,l])=>`<button class="pill${v===(nb.paper||'lined')?' on':''}" data-pp="${v}">${l}</button>`).join('')}</div><div class="row"><button class="btn ghost" data-x>Cancel</button></div>`,(b,close)=>{b.querySelectorAll('[data-pp]').forEach(x=>x.onclick=()=>{close();addPage(x.dataset.pp)})})}
 $('#addp').onclick=addPageDialog;
-function delPage(pg){dialog(`<h2>Delete page ${pages.indexOf(pg)+1}?</h2><p>Everything on it will be gone. This can’t be undone.</p><div class="row"><button class="btn ghost" data-x>Keep it</button><button class="btn red" id="yesP">Delete page</button></div>`,(b,close)=>{
-  $('#yesP',b).onclick=async()=>{close();const at=pages.indexOf(pg);pages.splice(at,1);undo=undo.filter(a=>a.pg!==pg);redo=redo.filter(a=>a.pg!==pg);
+function pagesDialog(){const c0=targetPg(),TW=Math.round(150*DPR);
+  dialog(`<h2>Pages</h2><p>Tap a page to jump to it.</p><div class="thumbs">${pages.map((p,i)=>`<button class="thumb${p===c0?' on':''}" data-i="${i}" aria-label="Page ${i+1}"><canvas width="${TW}" height="${Math.round(TW*p.h/PW)}"></canvas><span>${i+1}</span></button>`).join('')}</div><div class="row"><button class="btn ghost" data-x>Close</button></div>`,(b,close)=>{
+    b.classList.add('wide');const cvs=b.querySelectorAll('.thumb canvas');let i=0;
+    const step=async()=>{if(i>=pages.length||!b.isConnected)return;const p=pages[i],c=cvs[i];let bgc=null;if(p.bg!=null&&pdfDoc){try{bgc=await pdfCanvas(p.bg,c.width)}catch(e){}}
+      if(!b.isConnected)return;const cx=c.getContext('2d');paintTo(cx,c.width,c.height,p,bgc);paintTexts(cx,c.width,p);i++;setTimeout(step,0)};step();
+    const on=b.querySelector('.thumb.on');if(on)on.scrollIntoView({block:'center'});
+    b.querySelector('.thumbs').onclick=e=>{const t=e.target.closest('[data-i]');if(!t)return;close();const p=pages[+t.dataset.i];lastPg=p;p.el.scrollIntoView({block:'start'})}})}
+$('#pagesB').onclick=pagesDialog;
+function delPage(pg){dialog(`<h2>Delete page ${pages.indexOf(pg)+1}?</h2><p>Everything on it will be removed. Undo brings it back.</p><div class="row"><button class="btn ghost" data-x>Keep it</button><button class="btn red" id="yesP">Delete page</button></div>`,(b,close)=>{
+  $('#yesP',b).onclick=async()=>{close();const at=pages.indexOf(pg);pages.splice(at,1);pushAct({t:'page-',p:pg,i:at});
     if(!pages.length)pages.push(blankPage());nb.pages=pages.map(x=>x.id);nbDirty=true;markDirty(pages[Math.min(at,pages.length-1)]);
     buildPages();try{await S.delPage(pg)}catch(e){}}})}
 function clearPage(pg){if(!pg.strokes.length&&!pg.texts.length&&!pg.imgs.length)return toast('This page is already empty.');unselect();pushAct({t:'clear',pg,s:pg.strokes.slice(),x:pg.texts.map(t=>({...t})),m:pg.imgs.slice()});pg.strokes=[];pg.texts=[];pg.imgs=[];renderTexts(pg);draw(pg);markDirty(pg);toast('Page cleared. Undo brings it back.')}
@@ -753,6 +834,8 @@ $('#more').onclick=()=>{const pg=targetPg();const M=prefs.mode;
   <button class="opt" id="oClr">Clear this page</button>
   <label class="opt">Insert a photo or image<small>From Photos or Files.</small><input type="file" accept="image/*" id="oPh" hidden></label>
   <button class="opt red" id="oDel">Delete this page</button>
+  <h3>Shapes</h3>
+  <button class="opt${prefs.shapes!==false?' on':''}" id="oShp">Hold to make shapes: ${prefs.shapes!==false?'on':'off'}<small>Hold your pen still at the end of a stroke and it turns into a straight line, circle or rectangle.</small></button>
   <h3>New pages</h3>
   <button class="opt${prefs.auto?' on':''}" id="oAuto">Add pages automatically: ${prefs.auto?'on':'off'}<small>When you write on the last page, a fresh page appears below it.</small></button>
   <h3>Paper for new pages</h3>${paperPick(nb.paper||'lined','np')}
@@ -766,7 +849,8 @@ $('#more').onclick=()=>{const pg=targetPg();const M=prefs.mode;
     $('#oAdd',b).onclick=()=>{close();addPageDialog()};$('#oClr',b).onclick=()=>{close();clearPage(pg)};$('#oDel',b).onclick=()=>{close();delPage(pg)};
     b.querySelectorAll('input[name=np]').forEach(x=>x.onchange=()=>{nb.paper=x.value;nbDirty=true;markDirty(pg)});
     $('#oExp',b).onclick=()=>{close();exportPdf()};
-    b.querySelectorAll('input[name=tp]').forEach(x=>x.onchange=()=>{pg.paper=x.value;draw(pg);markDirty(pg)});
+    $('#oShp',b).onclick=()=>{prefs.shapes=prefs.shapes===false;savePrefs();close();toast(prefs.shapes?'Shapes on: hold your pen still at the end of a stroke.':'Shapes off.')};
+    b.querySelectorAll('input[name=tp]').forEach(x=>x.onchange=()=>{const old=pg.paper;pg.paper=x.value;pushAct({t:'paper',pg,b:old,f:x.value});draw(pg);markDirty(pg)});
     $('#oAuto',b).onclick=()=>{prefs.auto=!prefs.auto;savePrefs();close();toast(prefs.auto?'New pages will appear as you write.':'Automatic pages turned off. Use the page button to add one.');if(prefs.auto&&pages.length)autoAdd(pages[pages.length-1].strokes.length||pages[pages.length-1].texts.length?pages[pages.length-1]:null)};
   })};
 
@@ -846,8 +930,8 @@ async function insertImage(file,pg){pg=pg||targetPg();if(!file||!/^image\//.test
     if(prefs.tool!=='t'){prefs.tool='t';savePrefs();updTools()}selectImg(pg,m)}
   catch(e){toast("Couldn't add that image.")}}
 function insertText(str,pg){pg=pg||targetPg();const s=SIZES.t[prefs.ts];const v=String(str).replace(/\r\n?/g,'\n').trim().slice(0,20000);if(!v)return;
-  const t={id:rid('t'),x:60,y:0,w:PW-120,s,c:PEN[prefs.pc],v};const lines=Math.ceil(v.length/60)+(v.match(/\n/g)||[]).length;t.y=visibleY(pg,Math.min(pg.h*0.8,lines*s*1.3));
-  pg.texts.push(t);renderTexts(pg);markDirty(pg);autoAdd(pg);toast('Pasted. Switch to the text tool to edit or move it.',3200)}
+  const t={id:rid('t'),x:60,y:0,w:PW-120,s,c:penCol(),v};const lines=Math.ceil(v.length/60)+(v.match(/\n/g)||[]).length;t.y=visibleY(pg,Math.min(pg.h*0.8,lines*s*1.3));
+  pg.texts.push(t);renderTexts(pg);pushAct({t:'txt+',pg,tx:t});markDirty(pg);autoAdd(pg);toast('Pasted. Switch to the text tool to edit or move it.',3200)}
 function handlePaste(dt,pg){if(!dt)return;const files=[];
   for(const it of dt.items||[])if(it.kind==='file'&&/^image\//.test(it.type)){const f=it.getAsFile();if(f)files.push(f)}
   if(!files.length&&dt.files)for(const f of dt.files)if(/^image\//.test(f.type))files.push(f);
