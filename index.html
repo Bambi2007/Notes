@@ -222,7 +222,7 @@ let prefs=Object.assign({tool:'p',pc:0,hc:0,ps:1,hs:1,es:1,ts:1,mode:'auto',penS
 if(prefs.v!==2){prefs.mode='auto';prefs.v=2}
 const eff=()=>prefs.mode==='auto'?(prefs.penSeen?'pen':'touch'):(prefs.mode==='pen'?'pen':'touch');
 const savePrefs=()=>ls.set('nn:prefs',prefs);
-const VER='2026-12-23f';
+const VER='2026-12-23g';
 const whyFail=e=>S&&S.kind==='local'?`Couldn't save on this iPad${e&&e.name?' ('+e.name+')':''}. Close the app fully and try again.`:'Check your connection and try again.';
 
 /* ---------- stroke encoding ---------- */
@@ -500,10 +500,8 @@ function textEl(pg,t,k){const d=document.createElement('div');d.className='tb';d
   const tm=d.children[1],td=d.children[2];
   td.onpointerdown=e=>{e.preventDefault();e.stopPropagation()};
   td.onclick=()=>{dropText(pg,t,d);markDirty(pg)};
-  tm.onpointerdown=e=>{e.preventDefault();e.stopPropagation();const k2=parseFloat(pg.el.style.width)/PW;const sx=e.clientX,sy=e.clientY,ox=t.x,oy=t.y;
-    const mv=ev=>{t.x=Math.max(0,Math.min(PW-40,ox+(ev.clientX-sx)/k2));t.y=Math.max(0,Math.min(pg.h-20,oy+(ev.clientY-sy)/k2));place(d,t,k2)};
-    const upv=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',upv);removeEventListener('pointercancel',upv);markDirty(pg)};
-    addEventListener('pointermove',mv);addEventListener('pointerup',upv);addEventListener('pointercancel',upv)};
+  tm.onpointerdown=e=>{e.preventDefault();e.stopPropagation();const k2=parseFloat(pg.el.style.width)/PW;
+    dragItem(e,{pg,obj:t,list:'texts',onPlace(){place(d,t,k2)},onPage(tp,old){$('.tl',tp.el).appendChild(d);markDirty(old);pg=tp},onEnd(){markDirty(pg);autoAdd(pg)}})};
   return d}
 function dropText(pg,t,d){const i=pg.texts.indexOf(t);if(i>=0)pg.texts.splice(i,1);d.remove()}
 sc.addEventListener('click',e=>{if(prefs.tool!=='t'||e.target.closest('.tb,.isel'))return;const el=e.target.closest('.pg');if(!el)return;const pg=el._pg;
@@ -530,6 +528,7 @@ function addPt(x,y){const c=cur;c.sx+=(x-c.sx)*c.a;c.sy+=(y-c.sy)*c.a;const p=c.
 function abortStroke(){if(cur&&!cur.er){liveOff();cur=null}}
 sc.addEventListener('touchstart',e=>{if(eff()==='pen'&&prefs.tool!=='x'&&prefs.tool!=='t'&&[...e.changedTouches].some(t=>t.touchType==='stylus'))e.preventDefault()},{passive:false});
 sc.addEventListener('pointerdown',e=>{
+  {const pe=e.target.closest&&e.target.closest('.pg');if(pe)lastPg=pe._pg}
   if(e.target.closest('.tb'))return;
   if(e.pointerType==='mouse'&&e.button!==0)return;
   cancelAnimationFrame(inert);
@@ -701,8 +700,24 @@ $('#mini').addEventListener('click',e=>{const b=e.target.closest('[data-mtool]')
 $('#zo').onclick=()=>zoom(-1);$('#zi').onclick=()=>zoom(1);
 let rzF=0,lastW=0;new ResizeObserver(()=>{if(rzF||!nb)return;rzF=requestAnimationFrame(()=>{rzF=0;if(sc.clientWidth!==lastW){lastW=sc.clientWidth;layout()}})}).observe(sc);
 
+let lastPg=null;
+/* the page you're working on: the one you last touched if it's still on screen, otherwise the one filling most of the screen */
+function targetPg(){const sr=sc.getBoundingClientRect();let best=null,ba=-1;
+  for(const p of pages){const r=p.el.getBoundingClientRect();const v=Math.max(0,Math.min(r.bottom,sr.bottom)-Math.max(r.top,sr.top));
+    if(p===lastPg&&v>Math.min(sr.height,r.height)*0.25)return p;if(v>ba){ba=v;best=p}}return best||pages[0]}
+/* drag an image or text box; it can cross onto other pages, and scrolls near the screen edges */
+function dragItem(e,st){const q=parseFloat(st.pg.el.style.width)/PW,sx=e.clientX,sy=e.clientY,s0=sc.scrollTop,o=st.obj;let ox=o.x,oy=o.y,lx=sx,ly=sy,af=0,edge=0,moved=false;
+  const apply=()=>{o.x=Math.max(-40,Math.min(PW-40,ox+(lx-sx)/q));o.y=oy+(ly-sy+sc.scrollTop-s0)/q;
+    const tp=pageAtY(ly);
+    if(tp&&tp!==st.pg){const old=st.pg,dy=(tp.el.getBoundingClientRect().top-old.el.getBoundingClientRect().top)/q;
+      const a=old[st.list],i=a.indexOf(o);if(i>=0)a.splice(i,1);tp[st.list].push(o);o.y-=dy;oy-=dy;st.pg=tp;st.onPage(tp,old)}
+    moved=true;st.onPlace()};
+  const tick=()=>{af=0;if(!edge)return;sc.scrollTop+=edge*14;apply();af=requestAnimationFrame(tick)};
+  const mv=ev=>{lx=ev.clientX;ly=ev.clientY;apply();const r=sc.getBoundingClientRect();edge=ly>r.bottom-70?1:ly<r.top+50?-1:0;if(edge&&!af)af=requestAnimationFrame(tick)};
+  const fin=()=>{cancelAnimationFrame(af);af=0;edge=0;removeEventListener('pointermove',mv);removeEventListener('pointerup',fin);removeEventListener('pointercancel',fin);if(moved)st.onEnd()};
+  addEventListener('pointermove',mv);addEventListener('pointerup',fin);addEventListener('pointercancel',fin)}
 function curPg(){const r=sc.getBoundingClientRect(),cy=r.top+r.height/2;let best=pages[0],bd=1e9;for(const p of pages){const b=p.el.getBoundingClientRect();const d=cy<b.top?b.top-cy:cy>b.bottom?cy-b.bottom:0;if(d<bd){bd=d;best=p}}return best}
-function addPage(pp){const at=pages.indexOf(curPg())+1;const p=blankPage(pp);pages.splice(at,0,p);nb.pages=pages.map(x=>x.id);nbDirty=true;markDirty(p);buildPages();requestAnimationFrame(()=>p.el.scrollIntoView({block:'start'}))}
+function addPage(pp){const at=pages.indexOf(targetPg())+1;const p=blankPage(pp);pages.splice(at,0,p);nb.pages=pages.map(x=>x.id);nbDirty=true;markDirty(p);buildPages();requestAnimationFrame(()=>p.el.scrollIntoView({block:'start'}))}
 function addPageDialog(){dialog(`<h2>Add a page</h2><p>It goes right after the page you’re on. Pick its paper:</p><div class="pills">${PAPERS.map(([v,l])=>`<button class="pill${v===(nb.paper||'lined')?' on':''}" data-pp="${v}">${l}</button>`).join('')}</div><div class="row"><button class="btn ghost" data-x>Cancel</button></div>`,(b,close)=>{b.querySelectorAll('[data-pp]').forEach(x=>x.onclick=()=>{close();addPage(x.dataset.pp)})})}
 $('#addp').onclick=addPageDialog;
 function delPage(pg){dialog(`<h2>Delete page ${pages.indexOf(pg)+1}?</h2><p>Everything on it will be gone. This can’t be undone.</p><div class="row"><button class="btn ghost" data-x>Keep it</button><button class="btn red" id="yesP">Delete page</button></div>`,(b,close)=>{
@@ -711,7 +726,7 @@ function delPage(pg){dialog(`<h2>Delete page ${pages.indexOf(pg)+1}?</h2><p>Ever
     buildPages();try{await S.delPage(pg)}catch(e){}}})}
 function clearPage(pg){if(!pg.strokes.length&&!pg.texts.length&&!pg.imgs.length)return toast('This page is already empty.');unselect();pushAct({t:'clear',pg,s:pg.strokes.slice(),x:pg.texts.map(t=>({...t})),m:pg.imgs.slice()});pg.strokes=[];pg.texts=[];pg.imgs=[];renderTexts(pg);draw(pg);markDirty(pg);toast('Page cleared. Undo brings it back.')}
 
-$('#more').onclick=()=>{const pg=curPg();const M=prefs.mode;
+$('#more').onclick=()=>{const pg=targetPg();const M=prefs.mode;
   dialog(`<h2>Options</h2>
   <h3>Your stylus</h3>
   <button class="opt${M==='auto'?' on':''}" data-mode="auto">Auto (recommended)<small>${prefs.penSeen?'Your stylus was detected as a pen, so only the pen writes and fingers scroll.':'For now one finger or stylus writes and two fingers scroll. If your stylus is ever detected as a pen, only the pen will write.'}</small></button>
@@ -757,6 +772,7 @@ function selectImg(pg,m){unselect();const d=document.createElement('div');d.clas
   const k=()=>parseFloat(pg.el.style.width)/PW;
   const place=()=>{const q=k();d.style.left=m.x*q+'px';d.style.top=m.y*q+'px';d.style.width=m.w*q+'px';d.style.height=m.h*q+'px'};place();
   d.addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(b&&!b.classList.contains('ih'))return;e.preventDefault();e.stopPropagation();
+    if(!b)return dragItem(e,{pg,obj:m,list:'imgs',onPlace(){place();redrawReq(pg)},onPage(tp,old){draw(old);markDirty(old);if(!tp.cv)mount(tp);tp.el.appendChild(d);pg=tp;if(sel)sel.pg=tp},onEnd(){if(sel)sel.moved=true;draw(pg);markDirty(pg);autoAdd(pg)}});
     const rs=!!b,q=k(),sx=e.clientX,sy=e.clientY,o={x:m.x,y:m.y,w:m.w,h:m.h},ar=o.h/o.w;
     const mv=ev=>{const dx=(ev.clientX-sx)/q,dy=(ev.clientY-sy)/q;
       if(rs){const w=Math.max(40,Math.min(PW-o.x,o.w+Math.max(dx,dy/ar)));m.w=w;m.h=w*ar}
@@ -772,7 +788,7 @@ async function shrink(file){let bmp=null;try{bmp=await createImageBitmap(file)}c
   const c=document.createElement('canvas');c.width=Math.round(bmp.width*s);c.height=Math.round(bmp.height*s);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(bmp,0,0,c.width,c.height);bmp.close&&bmp.close();
   const out=await new Promise(r=>c.toBlob(r,'image/jpeg',0.86));c.width=c.height=0;return out||file}
 function visibleY(pg,h){const r=sc.getBoundingClientRect(),b=pg.el.getBoundingClientRect(),k=PW/b.width;const y0=Math.max(0,(r.top-b.top)*k),y1=Math.min(pg.h,(r.bottom-b.top)*k);return Math.max(0,Math.min(pg.h-h,(y0+y1)/2-h/2))}
-async function insertImage(file,pg){pg=pg||curPg();if(!file||!/^image\//.test(file.type))return toast("That file isn't an image.");toast('Adding image…',0);
+async function insertImage(file,pg){pg=pg||targetPg();if(!file||!/^image\//.test(file.type))return toast("That file isn't an image.");toast('Adding image…',0);
   try{const blob=await shrink(file);const el=new Image();const url=URL.createObjectURL(blob);el.src=url;await el.decode();
     const ref=await S.putImg(blob);
     const b=pg.el.getBoundingClientRect(),k=PW/b.width;let w=Math.min(PW*0.7,el.naturalWidth*k),h=w*el.naturalHeight/el.naturalWidth;if(h>pg.h*0.6){h=pg.h*0.6;w=h*el.naturalWidth/el.naturalHeight}
@@ -780,7 +796,7 @@ async function insertImage(file,pg){pg=pg||curPg();if(!file||!/^image\//.test(fi
     if(!pg.cv)mount(pg);pg.imgs.push(m);pushAct({t:'img+',pg,im:m});draw(pg);markDirty(pg);autoAdd(pg);toast('');
     if(prefs.tool!=='t'){prefs.tool='t';savePrefs();updTools()}selectImg(pg,m)}
   catch(e){toast("Couldn't add that image.")}}
-function insertText(str,pg){pg=pg||curPg();const s=SIZES.t[prefs.ts];const v=String(str).replace(/\r\n?/g,'\n').trim().slice(0,20000);if(!v)return;
+function insertText(str,pg){pg=pg||targetPg();const s=SIZES.t[prefs.ts];const v=String(str).replace(/\r\n?/g,'\n').trim().slice(0,20000);if(!v)return;
   const t={id:rid('t'),x:60,y:0,w:PW-120,s,c:PEN[prefs.pc],v};const lines=Math.ceil(v.length/60)+(v.match(/\n/g)||[]).length;t.y=visibleY(pg,Math.min(pg.h*0.8,lines*s*1.3));
   pg.texts.push(t);renderTexts(pg);markDirty(pg);autoAdd(pg);toast('Pasted. Switch to the text tool to edit or move it.',3200)}
 function handlePaste(dt,pg){if(!dt)return;const files=[];
@@ -788,22 +804,22 @@ function handlePaste(dt,pg){if(!dt)return;const files=[];
   if(!files.length&&dt.files)for(const f of dt.files)if(/^image\//.test(f.type))files.push(f);
   if(files.length){(async()=>{for(const f of files)await insertImage(f,pg)})();return}
   const t=dt.getData('text/plain');if(t&&t.trim())insertText(t,pg);else toast('Nothing to paste. Copy some text or an image first.')}
-function pasteDialog(){const pg=curPg();
+function pasteDialog(){const pg=targetPg();
   dialog(`<h2>Paste or add an image</h2><p>Copy text or a picture anywhere (Safari, Photos, Messages), then touch and hold the box and tap <b>Paste</b>.</p><div id="pbox" class="pbox" contenteditable="true" role="textbox" aria-label="Paste here"></div><label class="opt">Choose a photo or image<small>From Photos or Files. It goes on page ${pages.indexOf(pg)+1}.</small><input type="file" accept="image/*" id="phIn" hidden></label><div class="row"><button class="btn ghost" data-x>Cancel</button></div>`,(b,close)=>{
     const pb=$('#pbox',b);pb.addEventListener('paste',e=>{e.preventDefault();close();handlePaste(e.clipboardData,pg)});
     pb.addEventListener('drop',e=>{e.preventDefault();close();handlePaste(e.dataTransfer,pg)});
     pb.addEventListener('beforeinput',e=>{if(e.inputType!=='insertFromPaste')e.preventDefault()});
     $('#phIn',b).onchange=e=>{const f=e.target.files[0];close();if(f)insertImage(f,pg)}})}
-async function quickPaste(){const pg=curPg();
+async function quickPaste(){const pg=targetPg();
   if(!navigator.clipboard||!navigator.clipboard.read)return pasteDialog();
   let items;try{items=await navigator.clipboard.read()}catch(e){return pasteDialog()}
   try{for(const it of items){const ty=it.types.find(x=>/^image\//.test(x));if(ty){const bl=await it.getType(ty);return insertImage(new File([bl],'pasted',{type:ty}),pg)}}
     for(const it of items)if(it.types.includes('text/plain')){const t=await(await it.getType('text/plain')).text();if(t.trim())return insertText(t,pg)}
     toast('Nothing to paste. Copy some text or an image first.')}catch(e){pasteDialog()}}
 $('#pasteB').onclick=quickPaste;
-document.addEventListener('paste',e=>{if($('#ed').hidden||!$('#dlg').hidden)return;const t=e.target;if(t&&t.closest&&t.closest('.tx,input,textarea,[contenteditable]'))return;e.preventDefault();handlePaste(e.clipboardData,curPg())});
+document.addEventListener('paste',e=>{if($('#ed').hidden||!$('#dlg').hidden)return;const t=e.target;if(t&&t.closest&&t.closest('.tx,input,textarea,[contenteditable]'))return;e.preventDefault();handlePaste(e.clipboardData,targetPg())});
 sc.addEventListener('dragover',e=>e.preventDefault());
-sc.addEventListener('drop',e=>{e.preventDefault();const el=e.target.closest&&e.target.closest('.pg');handlePaste(e.dataTransfer,el?el._pg:curPg())});
+sc.addEventListener('drop',e=>{e.preventDefault();const el=e.target.closest&&e.target.closest('.pg');handlePaste(e.dataTransfer,el?el._pg:targetPg())});
 
 /* ---------- lasso: select writing, images and text by drawing around them ---------- */
 let lsel=null;
