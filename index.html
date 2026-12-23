@@ -114,6 +114,8 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .tm{left:0}.td{left:44px;background:#d7263d}
 .tm svg,.td svg{width:20px;height:20px}
 .tb:focus-within .tm,.tb:focus-within .td{display:grid}
+#mini{position:fixed;top:calc(10px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));z-index:6;display:flex;gap:2px;padding:4px;border-radius:16px;background:var(--bar);box-shadow:0 4px 18px rgba(0,0,0,.18),0 0 0 1px var(--line)}
+#ed.full .bar{display:none}
 #guard{position:fixed;left:0;right:0;bottom:0;z-index:5;background:repeating-linear-gradient(135deg,rgba(43,70,201,.13) 0 10px,rgba(43,70,201,.05) 10px 20px);border-top:2px solid rgba(43,70,201,.55);touch-action:none}
 #guard b{position:absolute;top:-30px;left:50%;transform:translateX(-50%);height:30px;padding:0 14px;border-radius:12px 12px 0 0;background:#2b46c9;color:#fff;font:600 13px system-ui;display:flex;align-items:center;gap:6px;touch-action:none;white-space:nowrap}
 #guard b svg{width:16px;height:16px}
@@ -143,11 +145,19 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
       <button class="ib" id="zi" aria-label="Zoom in"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.3-4.3M8.5 11h5M11 8.5v5"/></svg></button>
       <button class="ib" id="pasteB" aria-label="Paste or add an image"><svg viewBox="0 0 24 24"><path d="M9 4h6v3H9z"/><path d="M9 5.5H6v15h12v-15h-3"/><path d="M9 12h6M9 16h4"/></svg></button>
       <button class="ib" id="addp" aria-label="Add a page after this one"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M12 10.5v7M8.5 14h7"/></svg></button>
+      <button class="ib" id="hideB" aria-label="Hide toolbar"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
       <button class="ib" id="more" aria-label="More options"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></button>
     </div>
     <span id="st" role="status">Saved</span>
   </div>
   <div id="scroll"><div id="pages"></div></div>
+  <div id="mini" hidden>
+    <button class="ib" data-mtool="p" aria-label="Pen"><svg viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/></svg></button>
+    <button class="ib" data-mtool="h" aria-label="Highlighter"><svg viewBox="0 0 24 24"><path d="M9 15l-3 3v2h4l2-2"/><path d="M9 15l8-11 3 2-7 12z"/></svg></button>
+    <button class="ib" data-mtool="e" aria-label="Eraser"><svg viewBox="0 0 24 24"><path d="M9 20h11"/><path d="M5 15l9-10 6 6-9 9H9z"/></svg></button>
+    <button class="ib" id="mUn" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg></button>
+    <button class="ib" id="mShow" aria-label="Show toolbar"><svg viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button>
+  </div>
   <div id="guard" hidden><b><svg viewBox="0 0 24 24"><path d="M8 10l4-4 4 4M8 14l4 4 4-4"/></svg>Palm rest: drag to resize</b></div>
 </section>
 
@@ -199,14 +209,14 @@ const HL=['#ffd60a','#5ef08a','#ff7ac6','#6cc4ff','#ffa94d'];
 const SIZES={p:[1.8,2.8,4.6],h:[14,22,32],e:[8,18,34],t:[18,24,32]};
 const COVERS=['#2b46c9','#d7263d','#1f9d55','#f08c00','#8a3ffc','#1c1f26'];
 const PAPERS=[['lined','Lined'],['grid','Grid'],['dots','Dots'],['music','Music'],['blank','Blank']];
-const ZOOMS=[0.6,0.8,1,1.25,1.5,2];
+const ZOOMS=[0.5,0.6,0.8,1,1.25,1.5,2,2.5,3],ZMIN=0.5,ZMAX=3;
 const ICON={move:'<svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg>',x:'<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',more:'<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg>'};
 
 let prefs=Object.assign({tool:'p',pc:0,hc:0,ps:1,hs:1,es:1,ts:1,mode:'auto',penSeen:false,guard:false,gh:0.26,zoom:1,auto:true},ls.get('nn:prefs',{}));
 if(prefs.v!==2){prefs.mode='auto';prefs.v=2}
 const eff=()=>prefs.mode==='auto'?(prefs.penSeen?'pen':'touch'):(prefs.mode==='pen'?'pen':'touch');
 const savePrefs=()=>ls.set('nn:prefs',prefs);
-const VER='2026-12-23c';
+const VER='2026-12-23d';
 const whyFail=e=>S&&S.kind==='local'?`Couldn't save on this iPad${e&&e.name?' ('+e.name+')':''}. Close the app fully and try again.`:'Check your connection and try again.';
 
 /* ---------- stroke encoding ---------- */
@@ -524,7 +534,7 @@ sc.addEventListener('pointerdown',e=>{
     if(Math.max(e.width||0,e.height||0)>48)return;
     if(cur&&!cur.er&&e.timeStamp-cur.t0>350)return;
     touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
-    if(touches.size>=2){abortStroke();startPan();return}
+    if(touches.size>=2){abortStroke();return}
   }
   if(prefs.tool==='x'||prefs.tool==='t'||cur)return;
   const el=e.target.closest('.pg');if(!el)return;const pg=el._pg;if(!pg.cv)mount(pg);
@@ -582,7 +592,7 @@ function apply(a,back){const pg=a.pg;
   if(pg.cv)draw(pg);markDirty(pg)}
 function doUndo(){const a=undo.pop();if(!a)return;apply(a,true);redo.push(a);updUR()}
 function doRedo(){const a=redo.pop();if(!a)return;apply(a,false);undo.push(a);updUR()}
-function updUR(){$('#un').disabled=!undo.length;$('#re').disabled=!redo.length}
+function updUR(){$('#un').disabled=!undo.length;$('#re').disabled=!redo.length;const m=$('#mUn');if(m)m.disabled=!undo.length}
 $('#un').onclick=doUndo;$('#re').onclick=doRedo;
 addEventListener('keydown',e=>{if($('#ed').hidden||e.target.closest?.('.tx,input'))return;if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?doRedo():doUndo()}});
 
@@ -613,6 +623,8 @@ function updTools(){
   sc.classList.toggle('native',native());sc.classList.toggle('ttool',t==='t');
   $('#guardB').classList.toggle('on',prefs.guard);$('#guardB').setAttribute('aria-pressed',prefs.guard);
   const g=$('#guard');g.hidden=!prefs.guard||$('#ed').hidden;g.style.height=Math.round(prefs.gh*100)+'vh';
+  document.querySelectorAll('#mini [data-mtool]').forEach(b=>b.classList.toggle('on',b.dataset.mtool===prefs.tool));
+  $('#ed').classList.toggle('full',!!prefs.full);$('#mini').hidden=!prefs.full||$('#ed').hidden;$('#mUn').disabled=!undo.length;
   updUR();setStat()}
 $('#tools').onclick=e=>{const b=e.target.closest('[data-tool]');if(!b)return;unselect();if(document.activeElement?.closest?.('.tx'))document.activeElement.blur();prefs.tool=b.dataset.tool;savePrefs();updTools()};
 $('#cols').onclick=e=>{const b=e.target.closest('[data-col]');if(!b)return;prefs[prefs.tool==='h'?'hc':'pc']=+b.dataset.col;savePrefs();updTools()};
@@ -625,8 +637,44 @@ guard.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();
   addEventListener('pointermove',mv);addEventListener('pointerup',fin);addEventListener('pointercancel',fin)});
 guard.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});
 
-function zoom(d){const i=Math.max(0,Math.min(ZOOMS.length-1,ZOOMS.findIndex(z=>z>=prefs.zoom-0.001)+d));if(ZOOMS[i]===prefs.zoom)return;
-  const f=sc.scrollTop/Math.max(1,sc.scrollHeight);prefs.zoom=ZOOMS[i];savePrefs();layout();sc.scrollTop=f*sc.scrollHeight;toast(Math.round(prefs.zoom*100)+'%',1000)}
+/* zoom keeps the spot you're looking at (or between your fingers) in place */
+function focalAt(cx,cy){let best=null,bd=1e9;for(const p of pages){const r=p.el.getBoundingClientRect();const d=cy<r.top?r.top-cy:cy>r.bottom?cy-r.bottom:0;if(d<bd){bd=d;best={p,r}}}
+  if(!best)return null;const k=PW/best.r.width;return{p:best.p,ux:(cx-best.r.left)*k,uy:(cy-best.r.top)*k}}
+function keepFocal(f,cx,cy){if(!f)return;const r=f.p.el.getBoundingClientRect(),k=r.width/PW;sc.scrollLeft+=r.left+f.ux*k-cx;sc.scrollTop+=r.top+f.uy*k-cy}
+function zoomAt(z,cx,cy,quiet){z=Math.max(ZMIN,Math.min(ZMAX,Math.round(z*100)/100));if(Math.abs(z-prefs.zoom)<0.005)return;const f=focalAt(cx,cy);prefs.zoom=z;savePrefs();layout();keepFocal(f,cx,cy);if(!quiet)toast(Math.round(z*100)+'%',900)}
+function zoom(d){const i=Math.max(0,Math.min(ZOOMS.length-1,ZOOMS.findIndex(z=>z>=prefs.zoom-0.001)+d));const r=sc.getBoundingClientRect();zoomAt(ZOOMS[i],r.left+r.width/2,r.top+r.height/2)}
+/* two-finger pinch to zoom, and two-finger drag to move around */
+let gz=null;
+const tD=(a,b)=>Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);
+function startGz(e){if(e.touches.length<2||!nb||gz)return false;
+  if(cur&&!cur.er)return false; /* a long stroke is in progress: ignore the extra finger */
+  if(cur&&cur.er){if(cur.act.items.length)pushAct(cur.act);cur=null}
+  touches.clear();pan=null;cancelAnimationFrame(inert);unselect();
+  const a=e.touches[0],b=e.touches[1],cx=(a.clientX+b.clientX)/2,cy=(a.clientY+b.clientY)/2,pr=box.getBoundingClientRect();
+  gz={d0:Math.max(10,tD(a,b)),cx0:cx,cy0:cy,cx,cy,s:1,f:focalAt(cx,cy),z0:prefs.zoom};
+  box.style.transformOrigin=(cx-pr.left)+'px '+(cy-pr.top)+'px';box.style.willChange='transform';return true}
+sc.addEventListener('touchstart',e=>{if(gz||startGz(e))e.preventDefault()},{passive:false});
+sc.addEventListener('touchmove',e=>{if(!gz&&!startGz(e))return;e.preventDefault();if(e.touches.length<2)return;
+  const a=e.touches[0],b=e.touches[1],cx=(a.clientX+b.clientX)/2,cy=(a.clientY+b.clientY)/2;
+  const z=Math.max(ZMIN,Math.min(ZMAX,gz.z0*tD(a,b)/gz.d0));gz.s=z/gz.z0;gz.cx=cx;gz.cy=cy;
+  box.style.transform=`translate(${cx-gz.cx0}px,${cy-gz.cy0}px) scale(${gz.s})`},{passive:false});
+function endGz(){const g=gz;gz=null;box.style.transform='';box.style.transformOrigin='';box.style.willChange='';
+  const z=Math.max(ZMIN,Math.min(ZMAX,Math.round(g.z0*g.s*100)/100));
+  if(Math.abs(z-prefs.zoom)>=0.01){prefs.zoom=z;savePrefs();layout()}keepFocal(g.f,g.cx,g.cy)}
+const tEnd=e=>{if(gz&&e.touches.length<2)endGz()};
+sc.addEventListener('touchend',tEnd,{passive:true});sc.addEventListener('touchcancel',tEnd,{passive:true});
+document.addEventListener('gesturestart',e=>e.preventDefault());document.addEventListener('gesturechange',e=>e.preventDefault());
+/* trackpad pinch or ctrl + scroll on a computer */
+let wz=null;
+sc.addEventListener('wheel',e=>{if(!e.ctrlKey)return;e.preventDefault();
+  wz=wz||{z:prefs.zoom};wz.z=Math.max(ZMIN,Math.min(ZMAX,wz.z*Math.exp(-e.deltaY*0.01)));wz.x=e.clientX;wz.y=e.clientY;
+  if(!wz.f)wz.f=requestAnimationFrame(()=>{const w=wz;wz=null;zoomAt(w.z,w.x,w.y,true)})},{passive:false});
+/* hide the toolbar for more room */
+function setFull(on){prefs.full=on;savePrefs();updTools()}
+$('#hideB').onclick=()=>{setFull(true);toast('Toolbar hidden. Tap the arrows at the top right to bring it back.',3500)};
+$('#mShow').onclick=()=>setFull(false);
+$('#mUn').onclick=doUndo;
+$('#mini').addEventListener('click',e=>{const b=e.target.closest('[data-mtool]');if(!b)return;unselect();prefs.tool=b.dataset.mtool;savePrefs();updTools()});
 $('#zo').onclick=()=>zoom(-1);$('#zi').onclick=()=>zoom(1);
 let rzF=0,lastW=0;new ResizeObserver(()=>{if(rzF||!nb)return;rzF=requestAnimationFrame(()=>{rzF=0;if(sc.clientWidth!==lastW){lastW=sc.clientWidth;layout()}})}).observe(sc);
 
