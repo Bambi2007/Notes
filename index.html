@@ -206,6 +206,8 @@ let prefs=Object.assign({tool:'p',pc:0,hc:0,ps:1,hs:1,es:1,ts:1,mode:'auto',penS
 if(prefs.v!==2){prefs.mode='auto';prefs.v=2}
 const eff=()=>prefs.mode==='auto'?(prefs.penSeen?'pen':'touch'):(prefs.mode==='pen'?'pen':'touch');
 const savePrefs=()=>ls.set('nn:prefs',prefs);
+const VER='2026-12-23c';
+const whyFail=e=>S&&S.kind==='local'?`Couldn't save on this iPad${e&&e.name?' ('+e.name+')':''}. Close the app fully and try again.`:'Check your connection and try again.';
 
 /* ---------- stroke encoding ---------- */
 function mk(t,c,w,p){let a=1e9,b=1e9,C=-1e9,D=-1e9;for(let i=0;i<p.length;i+=2){if(p[i]<a)a=p[i];if(p[i]>C)C=p[i];if(p[i+1]<b)b=p[i+1];if(p[i+1]>D)D=p[i+1]}return{t,c,w,p,bb:[a-w,b-w,C+w,D+w]}}
@@ -218,8 +220,14 @@ const ser=pg=>({nb:pg.nb,h:pg.h,bg:pg.bg??null,paper:pg.paper||'blank',imgs:clea
 const deser=(id,d)=>({id,nb:d.nb,h:+d.h||PH,bg:d.bg??null,paper:d.paper||'blank',imgs:cleanImgs(d.imgs),texts:cleanTexts(d.texts),strokes:(d.strokes||[]).map(dec).filter(s=>s.p.length),_n:1});
 
 /* ---------- local PDF storage (IndexedDB) ---------- */
-const idb=(()=>{let p;const open=()=>p||(p=new Promise((r,j)=>{const q=indexedDB.open('nn',2);q.onupgradeneeded=()=>{const d=q.result;for(const n of['pdf','kv'])if(!d.objectStoreNames.contains(n))d.createObjectStore(n)};q.onsuccess=()=>r(q.result);q.onerror=()=>j(q.error)}));
-  const tx=(st,m,f)=>open().then(d=>new Promise((r,j)=>{const t=d.transaction(st,m);const q=f(t.objectStore(st));t.oncomplete=()=>r(q.result);t.onerror=()=>j(t.error);t.onabort=()=>j(t.error)}));
+const idb=(()=>{let p=null;
+  const open=()=>p||(p=new Promise((r,j)=>{let q;try{q=indexedDB.open('nn',2)}catch(e){p=null;return j(e)}
+    q.onupgradeneeded=()=>{const d=q.result;for(const n of['pdf','kv'])if(!d.objectStoreNames.contains(n))d.createObjectStore(n)};
+    q.onsuccess=()=>{const d=q.result;d.onclose=()=>{p=null};d.onversionchange=()=>{d.close();p=null};r(d)};q.onerror=()=>{p=null;j(q.error)}}));
+  const once=(st,m,f)=>open().then(d=>new Promise((r,j)=>{let t;try{t=d.transaction(st,m)}catch(e){p=null;return j(e)}
+    const q=f(t.objectStore(st));t.oncomplete=()=>r(q.result);t.onerror=()=>j(t.error);t.onabort=()=>j(t.error||new Error('aborted'))}));
+  /* iPadOS can drop the storage connection while the app sits in the background: reopen once and retry */
+  const tx=(st,m,f)=>once(st,m,f).catch(()=>{p=null;return new Promise(r=>setTimeout(r,120)).then(()=>once(st,m,f))});
   return{put:(k,v,st='pdf')=>tx(st,'readwrite',x=>x.put(v,k)),get:(k,st='pdf')=>tx(st,'readonly',x=>x.get(k)),del:(k,st='pdf')=>tx(st,'readwrite',x=>x.delete(k))}})();
 const cleanFolders=a=>(Array.isArray(a)?a:[]).filter(x=>x&&x.id).map(x=>({id:String(x.id),name:String(x.name||'Folder').slice(0,40)}));
 
@@ -335,7 +343,7 @@ function folderDialog(f){
     $('#fN',b).focus();
     $('#svFo',b).onclick=async()=>{const name=$('#fN',b).value.trim();if(!name)return $('#fN',b).focus();close();
       const next=f?folders.map(x=>x.id===f.id?{...x,name}:x):[...folders,{id:rid('f'),name}];
-      try{await S.saveFolders(next);folders=next;if(!f){prefs.folder=next[next.length-1].id;savePrefs()}renderLib()}catch(e){toast("Couldn't save the folder. Check your connection.")}};
+      try{await S.saveFolders(next);folders=next;if(!f){prefs.folder=next[next.length-1].id;savePrefs()}renderLib()}catch(e){toast("Couldn't save the folder. "+whyFail(e),6000)}};
     if(f)$('#delF',b).onclick=async()=>{close();const next=folders.filter(x=>x.id!==f.id);
       try{await S.saveFolders(next);folders=next;for(const n of nbs.filter(n=>n.folder===f.id)){await S.saveNb({...n,pages:[...(n.pages||[])],folder:null});n.folder=null}
         prefs.folder='';savePrefs();renderLib();toast('Folder deleted. Its notebooks are under All.')}catch(e){toast("Couldn't delete the folder. Try again.")}};
@@ -350,13 +358,13 @@ function newNbDialog(){
     $('#nbT',b).focus();
     $('#mkNb',b).onclick=async()=>{const n={id:rid('n'),title:$('#nbT',b).value.trim()||'Untitled',folder:pickedFolder(b),color:$('input[name=cv]:checked',b).value,paper:$('input[name=pp]:checked',b).value,pages:[],created:Date.now(),updated:Date.now()};
       n.pages=[rid('p')];close();
-      try{await S.saveNb(n)}catch(e){return toast("Couldn't create the notebook. Check your connection.")}
+      try{await S.saveNb(n)}catch(e){return toast("Couldn't create the notebook. "+whyFail(e),6000)}
       nbs.push(n);openNb(n)};
   })}
 function nbDialog(n){
   dialog(`<h2>Notebook</h2><label for="nbR"><h3>Name</h3></label><input class="in" type="text" id="nbR" maxlength="60" value="${esc(n.title)}" autocomplete="off">${folderPick(n.folder)}<h3>Cover</h3>${coverPick(n.color)}<button class="opt red" id="delNb">Delete this notebook<small>Removes every page. This can’t be undone.</small></button><div class="row"><button class="btn ghost" data-x>Cancel</button><button class="btn" id="svNb">Save</button></div>`,(b,close)=>{
     $('#svNb',b).onclick=async()=>{const u={...n,pages:[...(n.pages||[])],title:$('#nbR',b).value.trim()||n.title,folder:pickedFolder(b,n.folder),color:$('input[name=cv]:checked',b).value};close();
-      try{await S.saveNb(u);Object.assign(n,u);renderLib()}catch(e){toast("Couldn't save. Check your connection.")}};
+      try{await S.saveNb(u);Object.assign(n,u);renderLib()}catch(e){toast("Couldn't save. "+whyFail(e),6000)}};
     $('#delNb',b).onclick=()=>dialog(`<h2>Delete “${esc(n.title)}”?</h2><p>All ${n.pages?.length||0} pages will be gone for good.</p><div class="row"><button class="btn ghost" data-x>Keep it</button><button class="btn red" id="yesDel">Delete</button></div>`,(b2,close2)=>{
       $('#yesDel',b2).onclick=async()=>{close2();toast('Deleting…',0);
         try{const ps=await S.loadPages(n.id);for(const p of ps)await S.delPage(p);if(n.pdf)await S.delPdf(n.pdf);await S.delNb(n.id);nbs=nbs.filter(x=>x.id!==n.id);renderLib();toast('Notebook deleted.')}catch(e){toast("Couldn't delete everything. Try again.")}}});
@@ -373,7 +381,7 @@ $('#pdfIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f
 /* backup & restore (PDFs included, so a backup can move to the other version of the app) */
 const b64=buf=>{const u=new Uint8Array(buf);let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)};
 const unb64=s=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u};
-$('#libMore').onclick=()=>dialog(`<h2>Back up</h2><p>Save a copy of every notebook as one file, or bring one back.</p><button class="opt" id="bk">Back up all notebooks<small>One .json file with your notebooks, folders and imported PDFs. It also moves your notes to the other version of this app.</small></button><button class="opt" id="rs">Restore from a backup<small>Adds the notebooks from a backup file.</small></button><div class="row"><button class="btn ghost" data-x>Close</button></div>`,(b,close)=>{
+$('#libMore').onclick=()=>dialog(`<h2>Back up</h2><p>Save a copy of every notebook as one file, or bring one back.</p><button class="opt" id="bk">Back up all notebooks<small>One .json file with your notebooks, folders and imported PDFs. It also moves your notes to the other version of this app.</small></button><button class="opt" id="rs">Restore from a backup<small>Adds the notebooks from a backup file.</small></button><p style="font-size:12px">App version ${VER}</p><div class="row"><button class="btn ghost" data-x>Close</button></div>`,(b,close)=>{
   $('#bk',b).onclick=()=>{close();backup()};$('#rs',b).onclick=()=>{close();$('#restIn').click()}});
 async function backup(){toast('Gathering your notebooks…',0);
   try{const out={app:'notes',v:2,at:Date.now(),folders,notebooks:[]};
@@ -404,7 +412,7 @@ const blankPage=pp=>({id:rid('p'),nb:nb.id,h:PH,bg:null,paper:pp||nb.paper||'lin
 async function openNb(n,preDoc){
   nb={...n,pages:[...(n.pages||[])]};const my=nb;undo=[];redo=[];pdfDoc=null;pages=[];saveErr='';
   $('#lib').hidden=true;$('#ed').hidden=false;$('#nbname').textContent=nb.title;box.innerHTML='<p class="loading">Opening…</p>';updTools();
-  let list=[];try{list=await S.loadPages(nb.id)}catch(e){if(nb===my){toast("Couldn't open this notebook. Check your connection.");closeNb()}return}
+  let list=[];try{list=await S.loadPages(nb.id)}catch(e){if(nb===my){toast("Couldn't open this notebook. "+whyFail(e),6000);closeNb()}return}
   if(nb!==my)return;
   const m=new Map(list.map(p=>[p.id,p]));
   pages=nb.pages.map(id=>{if(m.has(id))return m.get(id);const q=/^q(\d+)_/.exec(id);if(q&&nb.pdfH)return{id,nb:nb.id,h:nb.pdfH[q[1]-1]||PH,bg:+q[1],paper:'blank',imgs:[],strokes:[],texts:[],_n:1};return{...blankPage(),id}});

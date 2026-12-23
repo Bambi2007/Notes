@@ -1,5 +1,5 @@
 // Keeps Notes working offline. Your notes themselves live in the browser's storage, not here.
-const CACHE = 'notes-v2';
+const CACHE = 'notes-v3';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 const LIBS = [
   'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
@@ -21,7 +21,7 @@ self.addEventListener('fetch', e => {
   const u = new URL(r.url);
   if (u.origin === location.origin) {
     // Newest version when online, saved copy when offline.
-    e.respondWith(fetch(r).then(res => {
+    e.respondWith(fetch(r, {cache: 'no-cache'}).then(res => {
       if (res.ok) { const cp = res.clone(); caches.open(CACHE).then(c => c.put(r, cp)); }
       return res;
     }).catch(() => caches.match(r).then(m => m || caches.match('./index.html'))));
