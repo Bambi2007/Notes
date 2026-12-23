@@ -101,9 +101,9 @@ label.dot{cursor:pointer;position:relative}
 #st.err{color:#d7263d;font-weight:600}
 #scroll{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;touch-action:none;overscroll-behavior:contain;position:relative}
 #scroll.native{touch-action:pan-x pan-y}
-#pages{margin:0 auto;padding:26px 16px 45vh;display:flex;flex-direction:column;align-items:center;gap:34px;box-sizing:content-box}
+#pages{margin:0 auto;padding:0 0 45vh;display:flex;flex-direction:column;align-items:center;gap:18px;box-sizing:content-box}
 .pg{position:relative;background:#fff;color:#1c1f26;box-shadow:0 1px 3px rgba(0,0,0,.14),0 10px 28px rgba(0,0,0,.10);flex:none}
-.pg::after{content:attr(data-n);position:absolute;top:100%;left:0;right:0;text-align:center;font-size:12px;color:var(--mut);padding-top:6px}
+.pg::after{content:attr(data-n);position:absolute;top:100%;left:0;right:0;text-align:center;font-size:11px;line-height:18px;color:var(--mut)}
 .pg canvas{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
 .loading{color:var(--mut);text-align:center;padding:40px}
 .tl{position:absolute;inset:0;pointer-events:none;z-index:2}
@@ -249,7 +249,7 @@ const savePrefs=()=>ls.set('nn:prefs',prefs);
 const okHex=v=>/^#[0-9a-f]{6}$/i.test(v||'');
 const penCol=()=>prefs.pc===5&&okHex(prefs.pcc)?prefs.pcc:PEN[Math.min(prefs.pc,4)];
 const hlCol=()=>prefs.hc===5&&okHex(prefs.hcc)?prefs.hcc:HL[Math.min(prefs.hc,4)];
-const VER='2026-12-23i';
+const VER='2026-12-23j';
 const whyFail=e=>S&&S.kind==='local'?`Couldn't save on this iPad${e&&e.name?' ('+e.name+')':''}. Close the app fully and try again.`:'Check your connection and try again.';
 
 /* ---------- stroke encoding ---------- */
@@ -465,6 +465,7 @@ async function openNb(n,preDoc){
   pages=nb.pages.map(id=>{if(m.has(id))return m.get(id);const q=/^q(\d+)_/.exec(id);if(q&&nb.pdfH)return{id,nb:nb.id,h:nb.pdfH[q[1]-1]||PH,bg:+q[1],paper:'blank',imgs:[],strokes:[],texts:[],_n:1};return{...blankPage(),id}});
   for(const p of list)if(!nb.pages.includes(p.id)){pages.push(p);nb.pages.push(p.id)}
   if(!pages.length){const p=blankPage();pages.push(p);nb.pages=[p.id]}
+  prefs.zoom=1;if(prefs.fullOpen!==false)prefs.full=true;savePrefs();updTools();
   sc.scrollTop=0;sc.scrollLeft=0;buildPages();
   const last=pages[pages.length-1];if(last.strokes.length||last.texts.length)autoAdd(last);
   if(nb.pdf){if(preDoc){pdfDoc=preDoc;pages.forEach(p=>p.cv&&draw(p))}else loadPdf()}
@@ -477,9 +478,10 @@ async function closeNb(){unselect();flush();const t0=Date.now();if(busy()){setSt
 $('#back').onclick=()=>closeNb();
 
 /* ---------- pages: layout, mount, draw ---------- */
-const pageW=()=>Math.round(Math.max(280,Math.min(sc.clientWidth-32,880))*prefs.zoom);
+/* 100% = the page fills the screen from edge to edge */
+const pageW=()=>Math.round(Math.max(280,sc.clientWidth)*prefs.zoom);
 function buildPages(){io&&io.disconnect();box.innerHTML='';
-  io=new IntersectionObserver(es=>{for(const e of es){const pg=e.target._pg;if(!pg)continue;if(e.isIntersecting)mount(pg);else if(!cur||cur.pg!==pg)unmount(pg)}},{root:sc,rootMargin:'120% 0px'});
+  io=new IntersectionObserver(es=>{for(const e of es){const pg=e.target._pg;if(!pg)continue;if(e.isIntersecting)mount(pg);else if(!cur||cur.pg!==pg)unmount(pg)}},{root:sc,rootMargin:'70% 0px'});
   for(const pg of pages)box.appendChild(mkEl(pg));
   layout()}
 function mkEl(pg){const el=document.createElement('div');el.className='pg';el._pg=pg;pg.el=el;pg.cv=null;el.innerHTML='<div class="tl"></div>';io.observe(el);return el}
@@ -748,7 +750,7 @@ guard.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});
 function focalAt(cx,cy){let best=null,bd=1e9;for(const p of pages){const r=p.el.getBoundingClientRect();const d=cy<r.top?r.top-cy:cy>r.bottom?cy-r.bottom:0;if(d<bd){bd=d;best={p,r}}}
   if(!best)return null;const k=PW/best.r.width;return{p:best.p,ux:(cx-best.r.left)*k,uy:(cy-best.r.top)*k}}
 function keepFocal(f,cx,cy){if(!f)return;const r=f.p.el.getBoundingClientRect(),k=r.width/PW;sc.scrollLeft+=r.left+f.ux*k-cx;sc.scrollTop+=r.top+f.uy*k-cy}
-function zoomAt(z,cx,cy,quiet){z=Math.max(ZMIN,Math.min(ZMAX,Math.round(z*100)/100));if(Math.abs(z-prefs.zoom)<0.005)return;const f=focalAt(cx,cy);prefs.zoom=z;savePrefs();layout();keepFocal(f,cx,cy);if(!quiet)toast(Math.round(z*100)+'%',900)}
+function zoomAt(z,cx,cy,quiet){z=Math.max(ZMIN,Math.min(ZMAX,Math.round(z*100)/100));if(Math.abs(z-1)<0.05)z=1;if(Math.abs(z-prefs.zoom)<0.005)return;const f=focalAt(cx,cy);prefs.zoom=z;savePrefs();layout();keepFocal(f,cx,cy);if(!quiet)toast(Math.round(z*100)+'%',900)}
 function zoom(d){const i=Math.max(0,Math.min(ZOOMS.length-1,ZOOMS.findIndex(z=>z>=prefs.zoom-0.001)+d));const r=sc.getBoundingClientRect();zoomAt(ZOOMS[i],r.left+r.width/2,r.top+r.height/2)}
 /* two-finger pinch to zoom, and two-finger drag to move around */
 let gz=null;
@@ -763,12 +765,12 @@ function startGz(e){if(e.touches.length<2||!nb||gz)return false;
 sc.addEventListener('touchstart',e=>{if(gz){gz.nf=Math.max(gz.nf,e.touches.length);e.preventDefault()}else if(startGz(e))e.preventDefault()},{passive:false});
 sc.addEventListener('touchmove',e=>{if(!gz&&!startGz(e))return;e.preventDefault();if(e.touches.length<2)return;
   const a=e.touches[0],b=e.touches[1],cx=(a.clientX+b.clientX)/2,cy=(a.clientY+b.clientY)/2;
-  const z=Math.max(ZMIN,Math.min(ZMAX,gz.z0*tD(a,b)/gz.d0));gz.s=z/gz.z0;gz.cx=cx;gz.cy=cy;
+  let z=Math.max(ZMIN,Math.min(ZMAX,gz.z0*tD(a,b)/gz.d0));if(Math.abs(z-1)<0.08){if(!gz.snapped){gz.snapped=true;toast('Full page',700)}z=1}else gz.snapped=false;gz.s=z/gz.z0;gz.cx=cx;gz.cy=cy;
   box.style.transform=`translate(${cx-gz.cx0}px,${cy-gz.cy0}px) scale(${gz.s})`},{passive:false});
 function endGz(){const g=gz;gz=null;box.style.transform='';box.style.transformOrigin='';box.style.willChange='';
   if(performance.now()-g.t0<300&&Math.hypot(g.cx-g.cx0,g.cy-g.cy0)<14&&Math.abs(g.s-1)<0.06){if(g.nf>=3){doRedo();toast('Redo',700)}else{doUndo();toast('Undo',700)}return}
-  const z=Math.max(ZMIN,Math.min(ZMAX,Math.round(g.z0*g.s*100)/100));
-  if(Math.abs(z-prefs.zoom)>=0.01){prefs.zoom=z;savePrefs();layout()}keepFocal(g.f,g.cx,g.cy)}
+  let z=Math.max(ZMIN,Math.min(ZMAX,Math.round(g.z0*g.s*100)/100));if(Math.abs(z-1)<0.08)z=1;
+  if(Math.abs(z-prefs.zoom)>=0.01){prefs.zoom=z;savePrefs();layout()}keepFocal(g.f,g.cx,g.cy);if(z===1)sc.scrollLeft=0}
 const tEnd=e=>{if(gz&&e.touches.length<2)endGz()};
 sc.addEventListener('touchend',tEnd,{passive:true});sc.addEventListener('touchcancel',tEnd,{passive:true});
 document.addEventListener('gesturestart',e=>e.preventDefault());document.addEventListener('gesturechange',e=>e.preventDefault());
@@ -834,6 +836,8 @@ $('#more').onclick=()=>{const pg=targetPg();const M=prefs.mode;
   <button class="opt" id="oClr">Clear this page</button>
   <label class="opt">Insert a photo or image<small>From Photos or Files.</small><input type="file" accept="image/*" id="oPh" hidden></label>
   <button class="opt red" id="oDel">Delete this page</button>
+  <h3>Full page</h3>
+  <button class="opt${prefs.fullOpen!==false?' on':''}" id="oFull">Open notebooks in full page: ${prefs.fullOpen!==false?'on':'off'}<small>The page fills the screen and the toolbar hides. Tap the arrows at the top right to show it.</small></button>
   <h3>Shapes</h3>
   <button class="opt${prefs.shapes!==false?' on':''}" id="oShp">Hold to make shapes: ${prefs.shapes!==false?'on':'off'}<small>Hold your pen still at the end of a stroke and it turns into a straight line, circle or rectangle.</small></button>
   <h3>New pages</h3>
@@ -849,6 +853,7 @@ $('#more').onclick=()=>{const pg=targetPg();const M=prefs.mode;
     $('#oAdd',b).onclick=()=>{close();addPageDialog()};$('#oClr',b).onclick=()=>{close();clearPage(pg)};$('#oDel',b).onclick=()=>{close();delPage(pg)};
     b.querySelectorAll('input[name=np]').forEach(x=>x.onchange=()=>{nb.paper=x.value;nbDirty=true;markDirty(pg)});
     $('#oExp',b).onclick=()=>{close();exportPdf()};
+    $('#oFull',b).onclick=()=>{prefs.fullOpen=prefs.fullOpen===false;savePrefs();close();toast(prefs.fullOpen?'Notebooks will open in full page.':'Notebooks will open with the toolbar.')};
     $('#oShp',b).onclick=()=>{prefs.shapes=prefs.shapes===false;savePrefs();close();toast(prefs.shapes?'Shapes on: hold your pen still at the end of a stroke.':'Shapes off.')};
     b.querySelectorAll('input[name=tp]').forEach(x=>x.onchange=()=>{const old=pg.paper;pg.paper=x.value;pushAct({t:'paper',pg,b:old,f:x.value});draw(pg);markDirty(pg)});
     $('#oAuto',b).onclick=()=>{prefs.auto=!prefs.auto;savePrefs();close();toast(prefs.auto?'New pages will appear as you write.':'Automatic pages turned off. Use the page button to add one.');if(prefs.auto&&pages.length)autoAdd(pages[pages.length-1].strokes.length||pages[pages.length-1].texts.length?pages[pages.length-1]:null)};

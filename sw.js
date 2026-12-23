@@ -1,5 +1,5 @@
 // Keeps Notes working offline. Your notes themselves live in the browser's storage, not here.
-const CACHE = 'notes-v9';
+const CACHE = 'notes-v10';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 const LIBS = [
   'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
